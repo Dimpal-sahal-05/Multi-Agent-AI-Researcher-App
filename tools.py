@@ -1,6 +1,4 @@
-from tkinter.ttk import Separator
 import pymupdf as fitz # PyMuPDF
-from urllib import response
 import urllib.request
 
 from langchain.tools import tool 
@@ -10,7 +8,6 @@ from tavily import TavilyClient
 import os
 
 
-from langchain_google_genai import ChatGoogleGenerativeAI
 
 from rich import print 
 
@@ -29,7 +26,7 @@ def web_search(query : str) -> str:
 
     for r in results['results']:
         out.append(
-            f"Title:{r['title']}\nURL: {r['url']} \nSnippet:{['content'][:300]}\n"
+            f"Title:{r['title']}\nURL: {r['url']} \nSnippet: {r['content'][:300]}\n"
         )
 
     return "\n----\n".join(out)
@@ -44,7 +41,8 @@ def scrape_url(url:str) -> str:
 
         for tag in soup(["script" , "style" ,"nav" , "footer" , "header"]):
             tag.decompose()
-            return soup.get_text(Separator=" " , strip=True)[:3000]
+
+        return soup.get_text(separator=" " , strip=True)[:3000]
     except Exception as e:
         return f"Could not scrape URL: {str(e)}"  
   
