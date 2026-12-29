@@ -5,7 +5,7 @@ from langgraph.graph import StateGraph, END
 from typing import TypedDict
 import re
 
-# 1. State Schema define 
+# 1. State Schema
 class ResearchState(TypedDict):
     topic: str
     research_results: str
@@ -18,7 +18,7 @@ class ResearchState(TypedDict):
     score: float
     iteration: int
 
-# 2. Step 1 to 4  agents in 'research_node'  (with Failure Fallbacks)
+# 2. Step 1 to 4 agents in 'research_node'  (with Failure Fallbacks)
 def research_node(state: ResearchState):
     topic = state["topic"]
     
@@ -92,7 +92,7 @@ def research_node(state: ResearchState):
 
     return state
 
-# 3. Writer Node (if rewrite happen then critic 's feedback go with them)
+# 3. Writer Node 
 def writer_node(state: ResearchState):
     topic = state["topic"]
     critique = state.get("critique", "")
@@ -109,7 +109,7 @@ def writer_node(state: ResearchState):
         f"DETAILED SCRAPED CONTENT : \n {state.get('scraped_content', '')}"
     )
 
-    # critic  idea
+    # loop-back 
     if critique:
         research_combined += f"\n\nCRITICAL REVIEW FEEDBACK FROM PREVIOUS DRAFT (Fix these points):\n{critique}"
 
@@ -133,7 +133,7 @@ def critic_node(state: ResearchState):
         "report": state["report"]
     })
 
-    # Score and iteration  update : routing function changes did not save 
+    # Score and iteration update : routing function does not save inside changes 
     score_match = re.search(r'(\d+(?:\.\d+)?)\s*/\s*10', state["critique"])
     state["score"] = float(score_match.group(1)) if score_match else 7.0
     state["iteration"] = state.get("iteration", 0) + 1
@@ -147,7 +147,7 @@ def critic_node(state: ResearchState):
 # 5. Routing Logic 
 def should_rewrite(state: ResearchState) -> str:
     score = state["score"]
-    iteration = state["iteration"]  # how many drafts review 
+    iteration = state["iteration"]  # how many drafts review
 
     print(f"\n[Evaluator] Current Report Score: {score}/10 (Draft: {iteration})")
 
