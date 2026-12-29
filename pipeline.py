@@ -5,7 +5,7 @@ from langgraph.graph import StateGraph, END
 from typing import TypedDict
 import re
 
-# 1. State Schema define karein
+# 1. State Schema define 
 class ResearchState(TypedDict):
     topic: str
     research_results: str
@@ -18,7 +18,7 @@ class ResearchState(TypedDict):
     score: float
     iteration: int
 
-# 2. Step 1 se 4 tak ke agents ko ek 'research_node' mein rakhein (with Failure Fallbacks)
+# 2. Step 1 to 4  agents in 'research_node'  (with Failure Fallbacks)
 def research_node(state: ResearchState):
     topic = state["topic"]
     
@@ -31,7 +31,7 @@ def research_node(state: ResearchState):
         research_result = research_agent.invoke({
             "messages": [("user", f"Conduct thorough academic and technical research on: {topic}. Use arXiv search, PDF reading, and web search to gather detailed methodologies, equations, and facts.")]
         })
-        state["research_results"] = research_result["messages"][-1].content
+        state["research_results"] = research_result["messages"][-1].text
     except Exception as e:
         print(f"⚠️ Research Agent failed: {e}")
         state["research_results"] = "General research data unavailable. Proceeding with backup channels."
@@ -46,7 +46,7 @@ def research_node(state: ResearchState):
         arxiv_result = arxiv_agent.invoke({
             "messages": [("user", f"Find top academic research papers, preprints, and titles with their PDF URLs related to: {topic}.")]
         })
-        state["arxiv_results"] = arxiv_result["messages"][-1].content
+        state["arxiv_results"] = arxiv_result["messages"][-1].text
     except Exception as e:
         print(f"⚠️ arXiv Agent failed ({e}), using fallback handling...")
         state["arxiv_results"] = "arXiv preprints temporarily unavailable (Rate-limited or offline). Relying on core search and web insights."
@@ -61,7 +61,7 @@ def research_node(state: ResearchState):
         pdf_result = pdf_agent.invoke({
             "messages": [("user", f"Based on the arXiv papers found, use the read_research_pdf tool on the most relevant PDF URL to extract core methodologies, mathematical equations, and proofs for: {topic}.\n\narXiv Data:\n{state['arxiv_results'][:1000]}")]
         })
-        state["pdf_content"] = pdf_result["messages"][-1].content
+        state["pdf_content"] = pdf_result["messages"][-1].text
     except Exception as e:
         print(f"⚠️ PDF Reader Agent failed ({e}), using fallback handling...")
         state["pdf_content"] = "Deep PDF extraction unavailable. Proceeding with structural insights from search results."
@@ -84,7 +84,7 @@ def research_node(state: ResearchState):
         reader_result = reader_agent.invoke({
             "messages": [("user", f"Pick the best technical URL from the web results and scrape it for deeper implementation details on: {topic}.\n\nWeb Results:\n{str(state['web_results'])[:800]}")]
         })
-        state['scraped_content'] = reader_result["messages"][-1].content
+        state['scraped_content'] = reader_result["messages"][-1].text
     except Exception as e:
         print(f"⚠️ Scraper Agent failed: {e}")
         state['scraped_content'] = "Scraped content fallback data utilized."
@@ -92,7 +92,7 @@ def research_node(state: ResearchState):
 
     return state
 
-# 3. Writer Node (Agar rewrite hoga toh critic ka feedback bhi sath jayega)
+# 3. Writer Node (if rewrite happen then critic 's feedback go with them)
 def writer_node(state: ResearchState):
     topic = state["topic"]
     critique = state.get("critique", "")
@@ -109,7 +109,7 @@ def writer_node(state: ResearchState):
         f"DETAILED SCRAPED CONTENT : \n {state.get('scraped_content', '')}"
     )
 
-    # Agar ye loop-back hai, toh critic ke sujhaav add kar dein
+    # critic  idea
     if critique:
         research_combined += f"\n\nCRITICAL REVIEW FEEDBACK FROM PREVIOUS DRAFT (Fix these points):\n{critique}"
 
@@ -133,34 +133,35 @@ def critic_node(state: ResearchState):
         "report": state["report"]
     })
 
+    # Score and iteration  update : routing function changes did not save 
+    score_match = re.search(r'(\d+(?:\.\d+)?)\s*/\s*10', state["critique"])
+    state["score"] = float(score_match.group(1)) if score_match else 7.0
+    state["iteration"] = state.get("iteration", 0) + 1
+
     print("\n" + "="*30 + " CRITIC REVIEW & SCORE " + "="*30)
     print(state["critique"])
     print("="*80 + "\n")
     time.sleep(3)
     return state
 
-# 5. Routing Logic (Score Check karke decide karega ki loop chalana hai ya nahi)
+# 5. Routing Logic 
 def should_rewrite(state: ResearchState) -> str:
-    critique_text = state.get("critique", "")
-    iteration = state.get("iteration", 0)
+    score = state["score"]
+    iteration = state["iteration"]  # how many drafts review 
 
-    # Max 2 iterations allow karenge taaki infinite loop na bane
-    if iteration >= 2:
-        return "end"
+    print(f"\n[Evaluator] Current Report Score: {score}/10 (Draft: {iteration})")
 
-    score_match = re.search(r'([0-9.]+)\s*/\s*10', critique_text)
-    score = float(score_match.group(1)) if score_match else 7.0
-    state["score"] = score
-
-    print(f"\n[Evaluator] Current Report Score: {score}/10 (Iteration: {iteration})")
-
-    if score < 8.0:
-        state["iteration"] = iteration + 1
-        print("Score < 8.0 detected! Sending report back to Writer with Critic feedback...")
-        return "rewrite"
-    else:
+    if score >= 8.0:
         print("Target score achieved! Finalizing report.")
         return "end"
+
+    # 1 first draft + max 2 rewrites
+    if iteration > 2:
+        print("Maximum rewrites reached. Finalizing report.")
+        return "end"
+
+    print("Score < 8.0 detected! Sending report back to Writer with Critic feedback...")
+    return "rewrite"
 
 # 6. Main Graph Runner Pipeline
 def run_research_pipeline(topic: str) -> dict:
