@@ -1,0 +1,12 @@
+streamlit
+langchain>=1.0
+langchain-core>=1.0
+langgraph>=1.0
+langchain-google-genai
+tavily-python
+beautifulsoup4
+requests
+arxiv
+pymupdf
+python-dotenv
+rich
